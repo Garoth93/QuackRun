@@ -18,7 +18,7 @@ private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 12) -> Date {
     return utc.date(from: c)!
 }
 
-private func run(_ id: Int, km: Double, at d: Date, _ cat: SportCategory = .run, source: DataSource = .strava) -> ActivityRecord {
+private func act(_ id: Int, km: Double, at d: Date, _ cat: SportCategory = .run, source: DataSource = .strava) -> ActivityRecord {
     ActivityRecord(id: "\(source.rawValue):\(id)", source: source, name: "Test \(id)", category: cat,
                    start: d, end: d.addingTimeInterval(3600), distanceKm: km)
 }
@@ -123,8 +123,8 @@ final class PetTests: XCTestCase {
     func testRecomputeStartsAtTheRightLevel() {
         var data = AppData()
         let now = date(2026, 6, 10)
-        data.upsert((0..<30).map { run($0, km: 10, at: date(2025, 1, 1).addingTimeInterval(Double($0) * 86_400)) })
-        data.upsert([run(100, km: 50, at: date(2025, 3, 1), .ride), run(101, km: 999, at: date(2025, 3, 2), .swim)])
+        data.upsert((0..<30).map { act($0, km: 10, at: date(2025, 1, 1).addingTimeInterval(Double($0) * 86_400)) })
+        data.upsert([act(100, km: 50, at: date(2025, 3, 1), .ride), act(101, km: 999, at: date(2025, 3, 2), .swim)])
         PetEngine.recompute(&data, now: now)
         let st = data.species["duck"]!
         XCTAssertEqual(st.totalKm, 350, accuracy: 0.001)
@@ -138,7 +138,7 @@ final class PetTests: XCTestCase {
 
     func testOnlySelectedSourceCounts() {
         var data = AppData()
-        data.upsert([run(1, km: 30, at: date(2026, 1, 1)), run(2, km: 30, at: date(2026, 1, 1), source: .health)])
+        data.upsert([act(1, km: 30, at: date(2026, 1, 1)), act(2, km: 30, at: date(2026, 1, 1), source: .health)])
         PetEngine.recompute(&data, now: date(2026, 2, 1))
         XCTAssertEqual(data.species["duck"]!.totalKm, 30, accuracy: 0.001)
     }
@@ -209,7 +209,7 @@ final class UnlockTests: XCTestCase {
     func testRules() {
         var data = AppData()
         let now = date(2026, 6, 10)
-        data.upsert([run(1, km: 600, at: date(2026, 1, 1), .ride), run(2, km: 42.2, at: date(2026, 2, 1))])
+        data.upsert([act(1, km: 600, at: date(2026, 1, 1), .ride), act(2, km: 42.2, at: date(2026, 2, 1))])
         XCTAssertTrue(PetEngine.isUnlocked(.always, data: data, now: now))
         XCTAssertEqual(PetEngine.progress(.totalKm([.ride], 1000), data: data, now: now), 0.6, accuracy: 0.001)
         XCTAssertTrue(PetEngine.isUnlocked(.singleActivityKm([.run], 42), data: data, now: now))
@@ -224,9 +224,9 @@ final class UnlockTests: XCTestCase {
 final class StatsTests: XCTestCase {
     func testLastSevenDaysAndStreak() {
         let now = date(2026, 6, 10, 18)
-        let acts = [run(1, km: 5, at: date(2026, 6, 10, 7)), run(2, km: 20, at: date(2026, 6, 9, 7), .ride),
-                    run(3, km: 8, at: date(2026, 6, 8, 7)), run(4, km: 3, at: date(2026, 6, 1, 7)),
-                    run(5, km: 4, at: date(2026, 6, 6, 7), .swim)]
+        let acts = [act(1, km: 5, at: date(2026, 6, 10, 7)), act(2, km: 20, at: date(2026, 6, 9, 7), .ride),
+                    act(3, km: 8, at: date(2026, 6, 8, 7)), act(4, km: 3, at: date(2026, 6, 1, 7)),
+                    act(5, km: 4, at: date(2026, 6, 6, 7), .swim)]
         let days = PetEngine.lastDays(7, activities: acts, feeds: [.run, .ride], now: now, calendar: utc)
         XCTAssertEqual(days.count, 7)
         XCTAssertEqual(days.last?.km, 5)
@@ -271,7 +271,7 @@ final class StatsTests: XCTestCase {
 final class DataTests: XCTestCase {
     func testRoundTripAndBackup() throws {
         var data = AppData()
-        data.upsert([run(1, km: 10, at: date(2026, 1, 1))])
+        data.upsert([act(1, km: 10, at: date(2026, 1, 1))])
         PetEngine.recompute(&data, now: date(2026, 1, 2))
         PetEngine.cuddle(&data, now: date(2026, 1, 2))
         data.strava.rate.shortUsage = 50
@@ -294,8 +294,8 @@ final class DataTests: XCTestCase {
 
     func testUpsertDeduplicates() {
         var d = AppData()
-        d.upsert([run(1, km: 1, at: date(2026, 1, 2)), run(2, km: 1, at: date(2026, 1, 1))])
-        d.upsert([run(1, km: 5, at: date(2026, 1, 2))])
+        d.upsert([act(1, km: 1, at: date(2026, 1, 2)), act(2, km: 1, at: date(2026, 1, 1))])
+        d.upsert([act(1, km: 5, at: date(2026, 1, 2))])
         XCTAssertEqual(d.activities.count, 2)
         XCTAssertEqual(d.activities.last?.distanceKm, 5)
     }
